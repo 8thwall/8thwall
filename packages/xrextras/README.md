@@ -120,7 +120,7 @@ index.html:
     <title>XRExtras: A-FRAME</title>
 
     <!-- A-Frame -->
-    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+    <script src="https://aframe.io/releases/1.8.0/aframe.min.js" crossorigin="anonymous"></script>
 
     <!-- XR Extras - provides utilities like load screen, error handling, and gesture control helpers.
          See https://github.com/8thwall/web/tree/master/xrextras/ -->
