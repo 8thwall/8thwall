@@ -233,7 +233,7 @@ const xrconfigComponent = () => {
   }
 
   // Looks for a camera element in the scene and removes defaults that don't play well with xr, like
-  // vr-mode-ui, wasd-controls, and look-controls.  If there is not yet a camera element in the
+  // wasd-controls and look-controls.  If there is not yet a camera element in the
   // scene (e.g. because xrweb is a component on the scene so it's added before the camera element)
   // keep looking for one.
   //
@@ -255,11 +255,6 @@ const xrconfigComponent = () => {
     state.sceneCamera = cam3  // The same object as state.sceneCameraObj.children[0]
 
     state.harmfulCameraDefaultsWereRemoved = true
-
-    // Always remove vr-mode-ui.
-    if (state.aScene.components['vr-mode-ui']) {
-      state.aScene.removeComponent('vr-mode-ui')
-    }
 
     // If we will be controlling the camera, remove the default look-controls & wasd-controls
     // components to prevent gyro bad motion.
