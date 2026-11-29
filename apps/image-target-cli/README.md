@@ -9,7 +9,33 @@ This CLI tool allows the creation of image targets in the format supported by th
 npx @8thwall/image-target-cli@latest
 ```
 
-You will be prompted to enter an image path, select crop, and choose a folder/image target name. You can either use a default centered crop, or choose your crop dimensions according to this diagram:
+You will be prompted to enter an image path, select crop, and choose a folder/image target name.
+For example, for a flat image target with the default crop, generated in the `image-targets`
+folder of your project:
+
+```
+Enter the path to the image file:
+~/Downloads/target1.png
+Select the image type:
+1) flat (default)
+2) cylinder
+3) cone
+
+1
+Use default crop? [Y/n]:
+y
+Enter the output folder:
+~/Documents/8th Wall/my-project/image-targets
+Enter a name for the image target:
+target1
+Image target data saved to: /home/me/Documents/8th Wall/my-project/image-targets/target1.json
+The engine loads the image target from the URL "image-targets/target1_luminance.png", relative to your page. Make sure your project serves the "image-targets" folder at that path.
+```
+
+The name of the output folder matters: it is part of the URL the engine loads the image from (see
+`imagePath` below).
+
+You can either use a default centered crop, or choose your crop dimensions according to this diagram:
 
 ![Diagram showing an original image dimension of 2000x2000, then a crop being applied by offsetting the top left corner by the top and left parameters, and reducing the width and height of the crop using width and height parameters](./docs/flat-diagram.jpg)
 
