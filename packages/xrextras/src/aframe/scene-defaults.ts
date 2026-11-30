@@ -1,50 +1,85 @@
 import {isXrScene} from './xr-scene'
 
-declare const AFRAME: any
+// XRExtras components that show their own loading screen.
+const LOADING_COMPONENTS = ['xrextras-loading', 'xrextras-start-flow']
 
-// A-Frame scene components that are not compatible with the 8th Wall Engine, disabled by default:
-// - xr-mode-ui: its enter VR/AR buttons would start a WebXR session outside of the 8th Wall
-//   Engine, which starts headset sessions itself and shows its own "Enter AR/VR" button when
-//   needed.
-// - device-orientation-permission-ui: the 8th Wall Engine requests the motion permission itself.
-// A-Frame adds them to every scene and initializes them as soon as the scene is connected, so
-// change the default of their `enabled` property. This works for scenes in the HTML and scenes
-// added later, e.g. after `xrloaded`. A value set on the scene is kept.
-const DISABLED_COMPONENTS = [
-  'xr-mode-ui',
-  'device-orientation-permission-ui',
+const hasXrExtrasLoading = (scene: Element): boolean => (
+  LOADING_COMPONENTS.some(name => scene.hasAttribute(name))
+)
+
+// A-Frame scene UI that conflicts with 8th Wall, disabled on the scenes where it conflicts. A value
+// set on the scene is kept. Other scenes keep A-Frame's defaults.
+const DISABLED_UI: Array<{name: string, conflicts: (scene: Element) => boolean}> = [
+  // Renders its own loop on the scene canvas while XRExtras shows its loading screen.
+  {name: 'loading-screen', conflicts: hasXrExtrasLoading},
+  // Its enter VR/AR buttons would start a WebXR session outside of the 8th Wall Engine, which
+  // starts headset sessions itself and shows its own "Enter AR/VR" button when needed.
+  {name: 'xr-mode-ui', conflicts: isXrScene},
+  // The 8th Wall Engine requests the motion permission itself.
+  {name: 'device-orientation-permission-ui', conflicts: isXrScene},
 ]
 
-const disableComponentsByDefault = (): void => {
-  DISABLED_COMPONENTS.forEach((name) => {
-    const component = AFRAME.components[name]
-    if (component && component.schema && component.schema.enabled) {
-      component.schema.enabled.default = false
+// Sets `enabled: false` in the HTML attributes of the scene, before A-Frame sets it up. A-Frame
+// then initializes the components with it, and reads `loading-screen` after creating the canvas.
+// HTMLElement's setAttribute doesn't initialize the component.
+const disableBeforeSetup = (scene: Element): void => {
+  DISABLED_UI.forEach(({name, conflicts}) => {
+    if (conflicts(scene) && !scene.hasAttribute(name)) {
+      HTMLElement.prototype.setAttribute.call(scene, name, 'enabled: false')
     }
   })
 }
 
-// A-Frame's loading screen renders its own loop on the scene canvas while XRExtras shows its
-// loading screen (xrextras-loading). It isn't a component: A-Frame reads the `loading-screen`
-// attribute when it sets up the scene, after creating the canvas. A-Frame emits
-// `render-target-loaded` (bubbling) once the canvas is created, so set the attribute on 8th Wall
-// scenes then.
-const disableLoadingScreen = (): void => {
-  document.addEventListener('render-target-loaded', (event) => {
-    const scene = event.target as any
-    if (!scene || !scene.isScene || !isXrScene(scene)) {
+// A-Frame sets up a scene in the HTML when the document becomes interactive, from a
+// readystatechange listener added when the scene is connected, so after this one, added when
+// XRExtras is loaded in the <head>.
+const disableInHtmlScenes = (): void => {
+  if (document.readyState !== 'loading') {
+    return
+  }
+  const onReadyStateChange = () => {
+    if (document.readyState === 'loading') {
       return
     }
-    HTMLElement.prototype.setAttribute.call(scene, 'loading-screen', 'enabled: false')
+    document.removeEventListener('readystatechange', onReadyStateChange)
+    document.querySelectorAll('a-scene').forEach(disableBeforeSetup)
+  }
+  document.addEventListener('readystatechange', onReadyStateChange)
+}
+
+// A scene added later is set up as soon as it is connected. A-Frame has already initialized
+// xr-mode-ui and device-orientation-permission-ui then, so disable them when it emits
+// `render-target-loaded` (bubbling), after creating the canvas and before reading loading-screen.
+// xr-mode-ui removes its buttons when disabled. device-orientation-permission-ui has already
+// requested the permission on iOS: its dialog can still show, unless the scene sets
+// `device-orientation-permission-ui="enabled: false"` itself.
+const disableInLaterScenes = (): void => {
+  document.addEventListener('render-target-loaded', (event) => {
+    const scene = event.target as any
+    if (!scene || !scene.isScene) {
+      return
+    }
+    DISABLED_UI.forEach(({name, conflicts}) => {
+      if (!conflicts(scene)) {
+        return
+      }
+      const value = HTMLElement.prototype.getAttribute.call(scene, name)
+      if (value === null) {
+        HTMLElement.prototype.setAttribute.call(scene, name, 'enabled: false')
+      } else if (value === '' && scene.components[name]) {
+        // Added by A-Frame without a value.
+        scene.setAttribute(name, 'enabled', false)
+      }
+    })
   })
 }
 
-// Disables A-Frame's enter VR/AR buttons, motion permission dialog and loading screen, not
-// compatible with the 8th Wall Engine. XRExtras needs to be loaded before the scene is added to
-// the page.
+// Disables A-Frame's enter VR/AR buttons and motion permission dialog on 8th Wall scenes, and its
+// loading screen on scenes with XRExtras' loading screen. XRExtras needs to be loaded before the
+// scene is added to the page, for example in the <head>.
 const applySceneDefaults = (): void => {
-  disableComponentsByDefault()
-  disableLoadingScreen()
+  disableInHtmlScenes()
+  disableInLaterScenes()
 }
 
 export {
