@@ -1,4 +1,4 @@
-import {isXrScene} from './xr-scene'
+import {getXrEntities, isXrScene} from './xr-scene'
 
 declare const AFRAME: any
 
@@ -11,9 +11,16 @@ declare const AFRAME: any
 // child of <a-scene> it guarantees that the XR components are registered before the scene
 // initializes its components and starts rendering.
 //
+// Entities of the scene are initialized before the scene, when their own children have loaded. An
+// entity with an engine component (xrlayerscene) gets the node as a child too, so it initializes
+// once XR8 is available: before that, the component may not be registered yet (xrconfig re-adds
+// it later) or may be registered while window.XR8 isn't set yet.
+//
 // The xrextras-wait-for-xr8 system adds this node automatically to a scene that uses xrweb,
-// xrface, xrlayers or xrconfig, so a scene works with stock A-Frame without changes. The node can
-// also be added explicitly in the HTML:
+// xrface, xrlayers or xrconfig, and to its entities that use xrlayerscene, so a scene works with
+// stock A-Frame without changes. A-Frame initializes the scene systems before the entities of the
+// scene are connected, both for a scene in the HTML and for a scene added later. The node can also
+// be added explicitly in the HTML:
 //
 //   <a-scene xrweb>
 //     <xrextras-wait-for-xr8></xrextras-wait-for-xr8>
@@ -46,6 +53,15 @@ const defineWaitForXr8Element = (): boolean => {
   return true
 }
 
+// Delays the load of el until XR8 has loaded, unless a node already does it: a node anywhere in el
+// delays it, since el waits for its children to load, which wait for theirs.
+const addWaitForXr8 = (el: Element): void => {
+  if (el.querySelector(WAIT_FOR_XR8_TAG)) {
+    return
+  }
+  el.appendChild(document.createElement(WAIT_FOR_XR8_TAG))
+}
+
 const waitForXr8System = () => ({
   init(this: {el: Element}) {
     const scene = this.el
@@ -57,13 +73,9 @@ const waitForXr8System = () => ({
       return
     }
 
-    // A node anywhere in the scene delays the scene start: the scene waits for its children, which
-    // wait for theirs.
-    if (scene.querySelector(WAIT_FOR_XR8_TAG)) {
-      return
-    }
-
-    scene.appendChild(document.createElement(WAIT_FOR_XR8_TAG))
+    // The entities first: their nodes also delay the scene start.
+    getXrEntities(scene).forEach(addWaitForXr8)
+    addWaitForXr8(scene)
   },
 })
 
