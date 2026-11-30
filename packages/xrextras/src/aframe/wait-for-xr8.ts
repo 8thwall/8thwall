@@ -57,9 +57,9 @@ const waitForXr8System = () => ({
       return
     }
 
-    const alreadyAdded = Array.from(scene.children)
-      .some(child => child.tagName.toLowerCase() === WAIT_FOR_XR8_TAG)
-    if (alreadyAdded) {
+    // A node anywhere in the scene delays the scene start: the scene waits for its children, which
+    // wait for theirs.
+    if (scene.querySelector(WAIT_FOR_XR8_TAG)) {
       return
     }
 
