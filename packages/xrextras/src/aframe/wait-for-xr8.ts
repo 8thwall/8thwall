@@ -1,6 +1,6 @@
-/* globals AFRAME */
-
 import {isXrScene} from './xr-scene'
+
+declare const AFRAME: any
 
 // Delays the start of an A-Frame scene until the 8th Wall engine (XR8) has loaded.
 //
@@ -22,19 +22,19 @@ import {isXrScene} from './xr-scene'
 
 const WAIT_FOR_XR8_TAG = 'xrextras-wait-for-xr8'
 
-const defineWaitForXr8Element = () => {
+const defineWaitForXr8Element = (): boolean => {
   if (customElements.get(WAIT_FOR_XR8_TAG)) {
     return true
   }
 
   // A-Frame nodes are classes that can be extended (requires A-Frame 1.8 or later).
-  const {ANode} = window.AFRAME
+  const {ANode} = AFRAME
   if (typeof ANode !== 'function' || !(ANode.prototype instanceof HTMLElement)) {
     return false
   }
 
   class WaitForXr8 extends ANode {
-    doConnectedCallback() {
+    doConnectedCallback(): void {
       super.doConnectedCallback()
       const onxrloaded = () => this.load()
       // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -42,12 +42,12 @@ const defineWaitForXr8Element = () => {
     }
   }
 
-  customElements.define(WAIT_FOR_XR8_TAG, WaitForXr8)
+  customElements.define(WAIT_FOR_XR8_TAG, WaitForXr8 as unknown as CustomElementConstructor)
   return true
 }
 
 const waitForXr8System = () => ({
-  init() {
+  init(this: {el: Element}) {
     const scene = this.el
     if (window.XR8) {
       return
@@ -67,7 +67,7 @@ const waitForXr8System = () => ({
   },
 })
 
-const registerWaitForXr8 = () => {
+const registerWaitForXr8 = (): void => {
   if (!defineWaitForXr8Element()) {
     return
   }
