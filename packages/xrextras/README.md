@@ -136,7 +136,8 @@ index.html:
   <body>
     <!-- Add the 'xrweb' attribute to your scene to make it an 8th Wall Web A-FRAME scene.
          XR Extras delays the scene start until the 8th Wall Engine has loaded, and disables
-         A-Frame's loading screen, enter VR/AR buttons and motion permission dialog. -->
+         A-Frame's enter VR/AR buttons and motion permission dialog. With 'xrextras-loading' or
+         'xrextras-start-flow', it also disables A-Frame's loading screen. -->
     <a-scene
       xrweb
       landing-pages

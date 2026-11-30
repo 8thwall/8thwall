@@ -158,7 +158,8 @@ function create() {
         }
       },
     })
-    // Disable A-Frame's loading screen, enter VR/AR buttons and motion permission dialog.
+    // Disable A-Frame's enter VR/AR buttons and motion permission dialog on 8th Wall scenes, and its
+    // loading screen on scenes with xrextras-loading or xrextras-start-flow.
     applySceneDefaults()
     // Delay the scene start until XR8 has loaded and registered its components.
     registerWaitForXr8()
