@@ -39,8 +39,12 @@ const xrlayersceneComponent = () => {
     // The A-Frame components are registered before window.XR8 is set (it is set once the
     // preloaded chunks are loaded). This component is on a child entity of the scene, which is
     // initialized before the scene, so XR8 may not be available yet.
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    window.XR8 ? configureLayer() : window.addEventListener('xrloaded', configureLayer, {once: true})
+    if (window.XR8) {
+      configureLayer()
+    } else {
+      this.configureLayerOnXrLoaded = configureLayer
+      window.addEventListener('xrloaded', configureLayer, {once: true})
+    }
 
     state.el = this.el
     state.aScene = this.el.sceneEl
@@ -109,6 +113,14 @@ const xrlayersceneComponent = () => {
     return renderer.properties.get(state.renderTarget.texture).__webglTexture
   }
 
+  function remove() {
+    // Don't configure the layer if the component is removed before XR8 has loaded.
+    if (this.configureLayerOnXrLoaded) {
+      window.removeEventListener('xrloaded', this.configureLayerOnXrLoaded)
+      this.configureLayerOnXrLoaded = null
+    }
+  }
+
   const tick = () => {
     // Emit here instead of in play() b/c we have seen cases where this play() is called before
     // xrlayers's init(). And if that happens than xrlayers won't receive this event.
@@ -125,6 +137,7 @@ const xrlayersceneComponent = () => {
       edgeSmoothness: {default: DEFAULT_EDGE_SMOOTHNESS},
     },
     init,
+    remove,
     tick,
   }
 }
