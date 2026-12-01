@@ -29,10 +29,12 @@ const desktopCameraManager = () => {
     lastTick: null,
   }
 
-  const LEFT_KEYS = [65, 37]  // a, ArrowLeft
-  const UP_KEYS = [87, 38]  // w, ArrowUp
-  const RIGHT_KEYS = [68, 39]  // d, ArrowRight
-  const DOWN_KEYS = [83, 40]  // s, ArrowDown
+  // Physical key positions (event.code), so WASD works on any keyboard layout, like A-Frame's
+  // wasd-controls. On a French AZERTY keyboard the key at the position of W types Z.
+  const LEFT_KEYS = ['KeyA', 'ArrowLeft']
+  const UP_KEYS = ['KeyW', 'ArrowUp']
+  const RIGHT_KEYS = ['KeyD', 'ArrowRight']
+  const DOWN_KEYS = ['KeyS', 'ArrowDown']
 
   const rotationForMatrix = rotationForMatrixGen()
   const setWorldTransform = setWorldTransformGen()
@@ -299,10 +301,10 @@ const desktopCameraManager = () => {
   const keyDown = (event) => {
     // Toggle on if the key is in this event.
     /* eslint-disable no-bitwise */
-    motionState_.up |= UP_KEYS.includes(event.keyCode)
-    motionState_.down |= DOWN_KEYS.includes(event.keyCode)
-    motionState_.left |= LEFT_KEYS.includes(event.keyCode)
-    motionState_.right |= RIGHT_KEYS.includes(event.keyCode)
+    motionState_.up |= UP_KEYS.includes(event.code)
+    motionState_.down |= DOWN_KEYS.includes(event.code)
+    motionState_.left |= LEFT_KEYS.includes(event.code)
+    motionState_.right |= RIGHT_KEYS.includes(event.code)
     /* eslint-enable no-bitwise */
     if (motionState_.moving) {
       // don't need to enqueue.
@@ -318,10 +320,10 @@ const desktopCameraManager = () => {
   const keyUp = (event) => {
     // Toggle off if they key is in this event.
     /* eslint-disable no-bitwise */
-    motionState_.up &= !UP_KEYS.includes(event.keyCode)
-    motionState_.down &= !DOWN_KEYS.includes(event.keyCode)
-    motionState_.left &= !LEFT_KEYS.includes(event.keyCode)
-    motionState_.right &= !RIGHT_KEYS.includes(event.keyCode)
+    motionState_.up &= !UP_KEYS.includes(event.code)
+    motionState_.down &= !DOWN_KEYS.includes(event.code)
+    motionState_.left &= !LEFT_KEYS.includes(event.code)
+    motionState_.right &= !RIGHT_KEYS.includes(event.code)
     /* eslint-enable no-bitwise */
     if (!(motionState_.up || motionState_.down || motionState_.left || motionState_.right)) {
       motionState_.moving = false
