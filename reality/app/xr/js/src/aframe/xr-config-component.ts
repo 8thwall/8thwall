@@ -232,10 +232,11 @@ const xrconfigComponent = () => {
     updateCameraParams({canvasWidth, canvasHeight, videoWidth, videoHeight})
   }
 
-  // Looks for a camera element in the scene and removes defaults that don't play well with xr, like
-  // vr-mode-ui, wasd-controls, and look-controls.  If there is not yet a camera element in the
-  // scene (e.g. because xrweb is a component on the scene so it's added before the camera element)
-  // keep looking for one.
+  // Looks for the camera element in the scene and removes its look-controls and wasd-controls,
+  // because the engine moves the camera itself: from tracking on phones and headsets, and with its
+  // own desktop camera controls (see desktop-camera-manager.js) on desktop. If there is not yet a
+  // camera element in the scene (e.g. because xrweb is a component on the scene so it's added
+  // before the camera element) keep looking for one.
   //
   // As a side effect, this method saves the object3d for the camera element and the scene camera on
   // the state.
@@ -256,13 +257,9 @@ const xrconfigComponent = () => {
 
     state.harmfulCameraDefaultsWereRemoved = true
 
-    // Always remove vr-mode-ui.
-    if (state.aScene.components['vr-mode-ui']) {
-      state.aScene.removeComponent('vr-mode-ui')
-    }
-
-    // If we will be controlling the camera, remove the default look-controls & wasd-controls
-    // components to prevent gyro bad motion.
+    // Remove look-controls and wasd-controls whenever the engine runs on this device (desktop
+    // included with allowedDevices: any). On phones, look-controls would also rotate the camera
+    // from the gyroscope, on top of the tracking.
     if (XR8.XrDevice.isDeviceBrowserCompatible(state.runConfig)) {
       if (camA.components['look-controls']) {
         camA.removeAttribute('look-controls')
