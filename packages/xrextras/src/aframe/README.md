@@ -28,6 +28,7 @@ The XRExtras library contains various A-Frame components and primitives to quick
 
 ## A-Frame Primitives
 
+- `<xrextras-wait-for-xr8>`
 - `<xrextras-faceanchor>`
 - `<xrextras-resource>`
 - `<xrextras-pbr-material>`
@@ -308,6 +309,37 @@ Rotates an object around its y-axis.
 
 
 ## Primitives
+
+### `<xrextras-wait-for-xr8>`
+
+Delays the start of the scene until the 8th Wall Engine (`window.XR8`) has loaded. The engine
+script is usually loaded with `async` and registers its A-Frame components (`xrweb`, `xrface`,
+`xrlayers`, `xrconfig`...) when it loads. A-Frame only initializes the components of the scene
+once all its children have loaded, so this node keeps the scene from initializing before the
+engine components are registered.
+
+XR Extras adds this node automatically as a child of an `<a-scene>` with an `xrweb`, `xrface`,
+`xrlayers` or `xrconfig` attribute, and of the entities of this scene with an `xrlayerscene`
+attribute (entities are initialized before the scene), so you don't need to add it
+yourself. Requires A-Frame 1.8.0 or later.
+
+On these scenes, XR Extras also disables A-Frame's `xr-mode-ui` and
+`device-orientation-permission-ui`: the 8th Wall Engine shows its own enter AR/VR button and
+requests the permissions itself. On a scene with `xrextras-loading` or `xrextras-start-flow`, it
+disables A-Frame's `loading-screen`, since XR Extras shows its own loading screen. A value set on
+the scene is kept, and other scenes keep A-Frame's defaults.
+
+Load XR Extras after A-Frame and before the scene is added to the page, for example in the
+`<head>`. The scene can be in the HTML or added later with JavaScript. On iOS, A-Frame's motion
+permission dialog can still show on a scene added later: add
+`device-orientation-permission-ui="enabled: false"` to it.
+
+```html
+<a-scene xrweb>
+  <xrextras-wait-for-xr8></xrextras-wait-for-xr8>
+  ...
+</a-scene>
+```
 
 ### `<xrextras-opaque-background>`
 

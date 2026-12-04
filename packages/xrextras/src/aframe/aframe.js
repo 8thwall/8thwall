@@ -3,6 +3,8 @@
 import {xrComponents} from './xr-components'
 import {xrPrimitives} from './xr-primitives'
 import {ensureXrAndExtras} from './ensure'
+import {registerWaitForXr8} from './wait-for-xr8'
+import {applySceneDefaults} from './scene-defaults'
 import {getStartFlowStringOverrides} from './components/start-flow-component'
 
 let xrextrasAframe = null
@@ -156,6 +158,11 @@ function create() {
         }
       },
     })
+    // Disable A-Frame's enter VR/AR buttons and motion permission dialog on 8th Wall scenes, and its
+    // loading screen on scenes with xrextras-loading or xrextras-start-flow.
+    applySceneDefaults()
+    // Delay the scene start until XR8 has loaded and registered its components.
+    registerWaitForXr8()
     registerComponents(xrComponents())
     registerPrimitives(xrPrimitives())
   }
