@@ -48,7 +48,7 @@ import type {XrTrackingccModule} from '@repo/reality/app/xr/js/src/types/xrtrack
 import {getQuaternion} from './quaternion'
 import {GlTextureRenderer} from './gl-renderer'
 
-import {XrDeviceFactory} from './js-device'
+import {loadClientHints, XrDeviceFactory} from './js-device'
 import {XrPermissionsFactory} from './permissions'
 import {XrConfigFactory} from './config'
 import {Sensors} from './sensors'
@@ -524,6 +524,13 @@ const XrControllerFactory = singleton((
   //        arcStartRadians: Starting angle in radians.
   //        arcLengthRadians: Central angle in radians.
   //      }
+  // imageerror: Fires when an image target's image fails to load. The target is dropped, and the
+  // others are still scanned for.
+  //    detail: {
+  //      name: The image's name.
+  //      type: The target type: "FLAT", "CYLINDRICAL", "CONICAL".
+  //      metadata: User metadata.
+  //    }
   // imagefound: Fires when an image target is first found.
   // imageupdated: Fires when an image target changes position, rotation or scale.
   // imagelost: Fires when an image target is no longer being tracked.
@@ -1128,6 +1135,36 @@ const XrControllerFactory = singleton((
     scc_._free(ptr)
   }
 
+  // Drops a target whose image didn't load, so that it doesn't hold back the targets queued behind
+  // it, and tells the app.
+  const handleImageLoadError = (
+    imgId: number,
+    imageTarget: ImageTargetData,
+    framework: FrameworkHandle,
+    batchLoadId: number
+  ) => {
+    const index = imagesToLoad_.indexOf(imgId)
+    if (index > -1) {
+      imagesToLoad_.splice(index, 1)
+    }
+
+    if (batchLoadId !== imageBatchLoadId_) {
+      // A new batch of loading has started, which decides on its own whether to load this target.
+      return
+    }
+
+    targetMetadata_ = targetMetadata_.filter(it => it.name !== imageTarget.name)
+
+    const {name, type, metadata} = extractTargetMetadata(imageTarget)
+    // eslint-disable-next-line no-console
+    console.error(`[XR] Failed to load the image of image target: ${name}`)
+    framework.dispatchEvent('imageerror', {name, type, metadata})
+
+    if (imagesToLoad_.length === 0 && targetMetadata_.length > 0) {
+      framework.dispatchEvent('imagescanning', {imageTargets: targetMetadata_})
+    }
+  }
+
   const setActiveImageTargets = (
     imageTargets: ImageTargetData[],
     framework: FrameworkHandle
@@ -1173,6 +1210,8 @@ const XrControllerFactory = singleton((
       loadRemoteImageUrl(it.imagePath, fragment)
         .then((img) => {
           readImageDetectionTarget(loadedComputeCtx, img, id, it, framework, batchLoadId)
+        }, () => {
+          handleImageLoadError(id, it, framework, batchLoadId)
         })
     })
   }
@@ -1615,7 +1654,8 @@ const XrControllerFactory = singleton((
 
   const getIntrinsic = () => intrinsics_
 
-  return xrTrackingPromise_.then(() => ({
+  // The tracker picks the camera intrinsics by the phone's model.
+  return Promise.all([xrTrackingPromise_, loadClientHints()]).then(() => ({
     // Creates a camera pipeline module that, when installed, receives callbacks on when
     // the camera has started, camera proessing events, and other state changes. These are used
     // to calculate the camera's position.

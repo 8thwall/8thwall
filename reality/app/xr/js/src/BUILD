@@ -20,6 +20,27 @@ js_library(
 )
 
 js_library(
+    name = "back-camera",
+    srcs = [
+        "back-camera.ts",
+    ],
+)
+
+js_test(
+    name = "back-camera-test",
+    size = "small",
+    externalize_npm = 1,
+    main = [
+        "back-camera-test.ts",
+    ],
+    npm_rule = "@npm-ecs//:npm-ecs",
+    deps = [
+        "//bzl/js:chai-js",
+        "//reality/app/xr/js/src:back-camera",
+    ],
+)
+
+js_library(
     name = "callback-manager",
     srcs = [
         "callback-manager.ts",
@@ -111,6 +132,7 @@ js_library(
     ],
     deps = [
         "//reality/app/xr/js/src:config",
+        "//reality/app/xr/js/src:factory",
         "//reality/app/xr/js/src:js-device",
     ],
 )
@@ -459,6 +481,7 @@ js_library(
     ],
     deps = [
         "//reality/app/xr/js/src:animation-frame-helper",
+        "//reality/app/xr/js/src:back-camera",
         "//reality/app/xr/js/src:config",
         "//reality/app/xr/js/src:constraints-helper",
         "//reality/app/xr/js/src:gl-renderer",

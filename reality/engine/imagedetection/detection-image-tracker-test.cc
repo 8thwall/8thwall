@@ -140,6 +140,43 @@ TEST_F(DetectionImageTrackerTest, TrackIdentity) {
   EXPECT_THAT(res.pose.data(), equalsMatrix(HMatrixGen::i()));
 }
 
+// Tests that a target is only shown once it is tracked steadily, stays shown through a short
+// tracking loss, and is hidden by a longer one.
+TEST_F(DetectionImageTrackerTest, ShownThroughShortLoss) {
+  RandomNumbers r;
+  DetectionImageMap targets;
+  targets.insert(std::make_pair(TARGET_NAME, loadTestImage()));
+  auto img = image(targets.at(TARGET_NAME).framePoints(), 1.0f, HMatrixGen::i());
+  FrameWithPoints blank{testK()};
+
+  DetectionImageTracker t;
+  auto shownOn = [&](const FrameWithPoints &frame) {
+    return t.track(frame, {}, targets, &r).shown;
+  };
+
+  // A new target waits until it has been tracked for more than three contiguous frames.
+  EXPECT_FALSE(shownOn(img));
+  EXPECT_FALSE(shownOn(img));
+  EXPECT_FALSE(shownOn(img));
+  EXPECT_TRUE(shownOn(img));
+
+  // Two missed frames are within the recovery window, and the target doesn't have to wait again.
+  EXPECT_TRUE(shownOn(blank));
+  EXPECT_TRUE(shownOn(blank));
+  EXPECT_TRUE(shownOn(img));
+
+  // The third missed frame in a row hides it.
+  EXPECT_TRUE(shownOn(blank));
+  EXPECT_TRUE(shownOn(blank));
+  EXPECT_FALSE(shownOn(blank));
+
+  // Once hidden, it waits as a new target does.
+  EXPECT_FALSE(shownOn(img));
+  EXPECT_FALSE(shownOn(img));
+  EXPECT_FALSE(shownOn(img));
+  EXPECT_TRUE(shownOn(img));
+}
+
 // Tests that an image taken from the same location as the original camera that took the image
 // image target photo, but at a different scale, returns identity as the tracked possition.
 TEST_F(DetectionImageTrackerTest, TrackScaledIdentity) {
