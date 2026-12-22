@@ -524,6 +524,13 @@ const XrControllerFactory = singleton((
   //        arcStartRadians: Starting angle in radians.
   //        arcLengthRadians: Central angle in radians.
   //      }
+  // imageerror: Fires when an image target's image fails to load. The target is dropped, and the
+  // others are still scanned for.
+  //    detail: {
+  //      name: The image's name.
+  //      type: The target type: "FLAT", "CYLINDRICAL", "CONICAL".
+  //      metadata: User metadata.
+  //    }
   // imagefound: Fires when an image target is first found.
   // imageupdated: Fires when an image target changes position, rotation or scale.
   // imagelost: Fires when an image target is no longer being tracked.
@@ -1128,6 +1135,36 @@ const XrControllerFactory = singleton((
     scc_._free(ptr)
   }
 
+  // Drops a target whose image didn't load, so that it doesn't hold back the targets queued behind
+  // it, and tells the app.
+  const handleImageLoadError = (
+    imgId: number,
+    imageTarget: ImageTargetData,
+    framework: FrameworkHandle,
+    batchLoadId: number
+  ) => {
+    const index = imagesToLoad_.indexOf(imgId)
+    if (index > -1) {
+      imagesToLoad_.splice(index, 1)
+    }
+
+    if (batchLoadId !== imageBatchLoadId_) {
+      // A new batch of loading has started, which decides on its own whether to load this target.
+      return
+    }
+
+    targetMetadata_ = targetMetadata_.filter(it => it.name !== imageTarget.name)
+
+    const {name, type, metadata} = extractTargetMetadata(imageTarget)
+    // eslint-disable-next-line no-console
+    console.error(`[XR] Failed to load the image of image target: ${name}`)
+    framework.dispatchEvent('imageerror', {name, type, metadata})
+
+    if (imagesToLoad_.length === 0 && targetMetadata_.length > 0) {
+      framework.dispatchEvent('imagescanning', {imageTargets: targetMetadata_})
+    }
+  }
+
   const setActiveImageTargets = (
     imageTargets: ImageTargetData[],
     framework: FrameworkHandle
@@ -1173,6 +1210,8 @@ const XrControllerFactory = singleton((
       loadRemoteImageUrl(it.imagePath, fragment)
         .then((img) => {
           readImageDetectionTarget(loadedComputeCtx, img, id, it, framework, batchLoadId)
+        }, () => {
+          handleImageLoadError(id, it, framework, batchLoadId)
         })
     })
   }

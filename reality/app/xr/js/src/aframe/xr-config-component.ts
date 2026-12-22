@@ -1153,6 +1153,7 @@ const xrconfigComponent = () => {
         {event: 'reality.cameraconfigured', process: processCameraConfigured},
         {event: 'reality.imageloading', process: realityEventEmitter},
         {event: 'reality.imagescanning', process: realityEventEmitter},
+        {event: 'reality.imageerror', process: realityEventEmitter},
         {event: 'reality.imagefound', process: realityEventEmitter},
         {event: 'reality.imageupdated', process: realityEventEmitter},
         {event: 'reality.imagelost', process: realityEventEmitter},
