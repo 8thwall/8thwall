@@ -347,6 +347,7 @@ void ImageTrackingState::updateTrackingState(
   int32_t lastSeen =
     localMode_ ? 0 : (trackedImage_.lastSeen < 0 ? -1 : trackedImage_.lastSeen + 1);
   int32_t firstSeen = localMode_ ? trackedImage_.firstSeen + 1 : 0;
+  bool shown = TrackedImage::shouldShow(trackedImage_.shown, lastSeen, firstSeen);
   trackedImage_ = TrackedImage{
     status,
     trackedImage_.index,
@@ -357,7 +358,8 @@ void ImageTrackingState::updateTrackingState(
     lastSeen,
     firstSeen,
     targetK,
-    camK};
+    camK,
+    shown};
 }
 
 c8::String ImageTrackingState::toString() const noexcept {

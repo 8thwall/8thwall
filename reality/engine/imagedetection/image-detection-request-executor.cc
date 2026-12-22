@@ -206,12 +206,9 @@ void ImageDetectionRequestExecutor::fillDetectedImagesC8(
     if (located.targetSpace.lastSeen < 20) {
       rois.push_back(located.roi);
     }
-    // Make the target disappear quickly after tracking loss, with only a short window for recovery.
-    if (located.targetSpace.lastSeen >= 3) {
-      continue;
-    }
-    // Wait for the target to be tracked for three contiguous frames before showing.
-    if (located.targetSpace.firstSeen <= 3) {
+    // Wait for the target to be tracked for three contiguous frames before showing, and make it
+    // disappear quickly after tracking loss, with only a short window for recovery.
+    if (!located.targetSpace.shown) {
       continue;
     }
     const DetectionImage &detectionImage = detectionImages.at(located.targetSpace.name);
