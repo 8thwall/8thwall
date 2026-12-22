@@ -111,6 +111,7 @@ js_library(
     ],
     deps = [
         "//reality/app/xr/js/src:config",
+        "//reality/app/xr/js/src:factory",
         "//reality/app/xr/js/src:js-device",
     ],
 )

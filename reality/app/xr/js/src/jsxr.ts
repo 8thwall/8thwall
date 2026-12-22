@@ -11,7 +11,7 @@ import {objectUrl} from 'reality/app/xr/js/xr-js-asm.blob-worker'
 
 import type {XrccModule} from 'reality/app/xr/js/src/types/xrcc'
 
-import {JSDevice, XrDeviceFactory, getCompatibility} from './js-device'
+import {JSDevice, XrDeviceFactory, getCompatibility, loadClientHints} from './js-device'
 import {CanvasScreenshotFactory} from './canvas-screenshot'
 import {CameraLoop} from './camera-loop'
 import {CameraPixelArray} from './camera-providers'
@@ -121,6 +121,7 @@ const loadJsxr = async () => {
         locateFile,
       }),
       getRendererAsync(),
+      loadClientHints(),
     ])
     initXrccDevice(module, ua, extraRendererInfo)
 

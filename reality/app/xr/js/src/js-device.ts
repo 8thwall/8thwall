@@ -7,8 +7,8 @@ import {singleton} from './factory'
 import type {Compatibility} from './types/common'
 import {
   getDeviceInfo, deviceCompatibility, getLocale, getFixedUAResult, getDeviceInfoBytes,
-  getFixedUAResultWithClientHints, hasWasmSimd, hasWasm, hasWasmThreads, UaResult,
-  hasDeviceOrientation, hasGetUserMedia,
+  getFixedUAResultWithClientHints, getUnreducedUaResult, hasWasmSimd, hasWasm, hasWasmThreads,
+  UaResult, hasDeviceOrientation, hasGetUserMedia,
 } from './devices/compatibility'
 import {getFingerprint} from './devices/fingerprint'
 import {getRendererAsync} from './devices/override'
@@ -284,9 +284,9 @@ const XrDeviceFactory = singleton(() => {
     // }
     IncompatibilityReasons,
 
-    // Returns an estimate of the user's device (e.g. make / model) based on user agent string and
-    // other factors. This information is only an estimate, and should not be assumed to be
-    // complete or reliable.
+    // Returns an estimate of the user's device (e.g. make / model) based on user agent string,
+    // Client Hints and other factors. This information is only an estimate, and should not be
+    // assumed to be complete or reliable.
     //
     // Returns:
     // {
@@ -364,6 +364,25 @@ const XrDeviceFactory = singleton(() => {
   }
 })
 
+// Completes the device estimate with the phone's own manufacturer and model where the user agent
+// doesn't tell them, as on every Android phone since Chrome's user agent reduction. They can only
+// be read asynchronously, so await this before reading them from the estimate.
+const loadClientHints = singleton(async (): Promise<void> => {
+  try {
+    const uaResult = await getUnreducedUaResult()
+    if (!uaResult) {
+      return
+    }
+    const info = getDeviceInfo(uaResult)
+    Object.assign(XrDeviceFactory().deviceEstimate(), {
+      manufacturer: info.getManufacturer(),
+      model: info.getModel(),
+    })
+  } catch {
+    // The browser may refuse to tell. The estimate stays as the user agent has it.
+  }
+})
+
 // Deprecated values
 function JSDevice() {
   this.getDeviceInfo = getDeviceInfo
@@ -378,6 +397,7 @@ const getCompatibility = () => deviceCompatibility(getDeviceInfo(getFixedUAResul
 
 export {
   XrDeviceFactory,
+  loadClientHints,
   setIncompatibilityOverride,
   JSDevice,
   getCompatibility,
