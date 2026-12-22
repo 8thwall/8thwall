@@ -1,6 +1,7 @@
 import type {XrccModule} from 'reality/app/xr/js/src/types/xrcc'
 
 import {enableDoubleRAF, disableDoubleRAF} from './animation-frame-helper'
+import {pickBackCamera} from './back-camera'
 import {XrConfigFactory} from './config'
 import {getCameraConstraints, hasResolutionIndex} from './constraints-helper'
 import {checkGLError} from './gl-renderer'
@@ -167,12 +168,6 @@ const SessionManagerGetUserMedia = (xrccPromise: Promise<XrccModule>) => {
     if (videoSrcObject?.active) {
       closeStream(videoSrcObject)
     }
-  }
-
-  const pickBackCamera = (videoDevices) => {
-    const backCamera = videoDevices.find(d => d.label === 'Back Camera')
-
-    return (backCamera || videoDevices[1])?.deviceId
   }
 
   // Starts a getUserMedia stream with the given cameraConfig
