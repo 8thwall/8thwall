@@ -239,6 +239,12 @@ const AFrameFactory = xrccPromise => ({
   //   detail : { imageTargets: [{name, metadata, properties}] }
   //
   //
+  // Event: xrimageerror
+  // Description: This event is emitted when an image target's image fails to load. The target is
+  //   dropped, and the others are still scanned for.
+  //   detail : { name, type, metadata }
+  //
+  //
   // Event: xrimagefound
   // Description: This event is emitted when an image target is first found.
   //   detail: {
