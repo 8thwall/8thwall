@@ -120,6 +120,31 @@ const getFixedUAResultWithClientHints = async (): Promise<UaResult> => {
   return addExtraResultData(result)
 }
 
+// What Chrome's user agent reduction writes for every Android phone, whatever its model.
+// See https://developer.chrome.com/blog/user-agent-reduction-android-model-and-version/
+const REDUCED_ANDROID_DEVICE = 'Android 10; K)'
+
+// Parses a reduced user agent with the phone's own model, as Client Hints tell it, back in its
+// place. The parser's own withClientHints() reads the model but not the manufacturer, which it only
+// tells by the model in the user agent. Resolves to null where the user agent isn't reduced, or the
+// browser doesn't tell the model.
+const getUnreducedUaResult = async (): Promise<UaResult | null> => {
+  const {userAgent, userAgentData} = navigator as Navigator & {
+    userAgentData?: {getHighEntropyValues(hints: string[]): Promise<{model?: string}>}
+  }
+  if (!userAgentData || !userAgent.includes(REDUCED_ANDROID_DEVICE)) {
+    return null
+  }
+  const {model} = await userAgentData.getHighEntropyValues(['model'])
+  if (!model) {
+    return null
+  }
+  return addExtraResultData(
+    new UAParser(userAgent.replace(REDUCED_ANDROID_DEVICE, () => `Android 10; ${model})`))
+      .getResult()
+  )
+}
+
 // Info that are only available in async
 interface AsyncInfo {
   extraRendererInfo?: string
@@ -262,6 +287,7 @@ export {
   getLocale,
   getFixedUAResult,
   getFixedUAResultWithClientHints,
+  getUnreducedUaResult,
   hasGetUserMedia,
   hasDeviceOrientation,
   hasWasm,

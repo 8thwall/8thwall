@@ -48,7 +48,7 @@ import type {XrTrackingccModule} from '@repo/reality/app/xr/js/src/types/xrtrack
 import {getQuaternion} from './quaternion'
 import {GlTextureRenderer} from './gl-renderer'
 
-import {XrDeviceFactory} from './js-device'
+import {loadClientHints, XrDeviceFactory} from './js-device'
 import {XrPermissionsFactory} from './permissions'
 import {XrConfigFactory} from './config'
 import {Sensors} from './sensors'
@@ -1615,7 +1615,8 @@ const XrControllerFactory = singleton((
 
   const getIntrinsic = () => intrinsics_
 
-  return xrTrackingPromise_.then(() => ({
+  // The tracker picks the camera intrinsics by the phone's model.
+  return Promise.all([xrTrackingPromise_, loadClientHints()]).then(() => ({
     // Creates a camera pipeline module that, when installed, receives callbacks on when
     // the camera has started, camera proessing events, and other state changes. These are used
     // to calculate the camera's position.

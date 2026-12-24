@@ -4,8 +4,9 @@
 // Provides helper functions for constraining getUserMedia requests
 //
 
-import {XrDeviceFactory} from './js-device'
+import {loadClientHints, XrDeviceFactory} from './js-device'
 import {XrConfigFactory} from './config'
+import {singleton} from './factory'
 
 // Constraints for GetUserMedia
 type GumConstraints = Partial<{
@@ -16,9 +17,11 @@ type GumConstraints = Partial<{
   frameRate: {exact?: number, ideal?: number, min?: number, max?: number}
 }>
 
-const androidResolutions: GumConstraints[] = []
-
+// NOTE: The manufacturer and the model are only complete once loadClientHints() resolves.
 const deviceEstimate = XrDeviceFactory().deviceEstimate()
+
+// Whether the user agent itself names the phone, before Client Hints complete the estimate.
+const isNamedByUserAgent = !!deviceEstimate.manufacturer
 
 const CROPPED_LOW_RES_MODELS = ['Pixel 4', 'Pixel 4 XL', 'Pixel 4a', 'Pixel 5', 'Pixel 5a',
   'Pixel 6', 'Pixel 6 Pro', 'I007D']
@@ -35,49 +38,55 @@ const deviceSupportsHighRes = () => {
   return true
 }
 
-// NOTE(dat): ua-parser-js distinguish between `Mobile Chrome` and `Chrome`
-const highResAndroid = deviceEstimate.browser.fullName === 'Mobile Chrome' &&
-                       deviceEstimate.browser.majorVersion > 71 &&
-                       deviceSupportsHighRes()
+const getAndroidResolutions = singleton((): GumConstraints[] => {
+  const androidResolutions: GumConstraints[] = []
 
-// These android models provide a cropped sensor camera feed at lower resolutions, so we need to
-// force them to be high res.
-if (CROPPED_LOW_RES_MODELS.includes(deviceEstimate.model)) {
-  // You can check chrome://media-internals (when there is another tab with camera feed)
-  // and find the native video resolution and their corresponding frameRate
-  // Pixel 6: 30 to 35 fps
-  // Pixel 5a: 30 to 35 fps
-  // Pixel 4: 35 to 45 fps
-  androidResolutions.push({width: {exact: 1280}, height: {exact: 720}, frameRate: {ideal: 60}})
-  androidResolutions.push({width: {exact: 1600}, height: {exact: 1200}})
-}
+  // NOTE(dat): ua-parser-js distinguish between `Mobile Chrome` and `Chrome`
+  const highResAndroid = deviceEstimate.browser.fullName === 'Mobile Chrome' &&
+    deviceEstimate.browser.majorVersion > 71 &&
+    deviceSupportsHighRes()
 
-// Samsung phone has suffix for their region of sale. e.g. SM-G960U1 will return SM-G960
-const deviceModel = deviceEstimate.manufacturer === 'Samsung'
-  ? deviceEstimate.model.substr(0, 7)
-  : deviceEstimate.model
+  // These android models provide a cropped sensor camera feed at lower resolutions, so we need to
+  // force them to be high res.
+  if (CROPPED_LOW_RES_MODELS.includes(deviceEstimate.model)) {
+    // You can check chrome://media-internals (when there is another tab with camera feed)
+    // and find the native video resolution and their corresponding frameRate
+    // Pixel 6: 30 to 35 fps
+    // Pixel 5a: 30 to 35 fps
+    // Pixel 4: 35 to 45 fps
+    androidResolutions.push({width: {exact: 1280}, height: {exact: 720}, frameRate: {ideal: 60}})
+    androidResolutions.push({width: {exact: 1600}, height: {exact: 1200}})
+  }
 
-// These android models provide a crop at our default resolution but full at a low resolution
-if (LOW_RES_MODELS.includes(deviceModel)) {
-  androidResolutions.push({width: {exact: 640}, height: {exact: 480}})
-}
+  // Samsung phone has suffix for their region of sale. e.g. SM-G960U1 will return SM-G960
+  const deviceModel = deviceEstimate.manufacturer === 'Samsung'
+    ? deviceEstimate.model.substr(0, 7)
+    : deviceEstimate.model
 
-// Preferred android resolution for performance:
-androidResolutions.push({width: {exact: 960}, height: {exact: 720}})
+  // These android models provide a crop at our default resolution but full at a low resolution
+  if (LOW_RES_MODELS.includes(deviceModel)) {
+    androidResolutions.push({width: {exact: 640}, height: {exact: 480}})
+  }
 
-if (highResAndroid) {
+  // Preferred android resolution for performance:
+  androidResolutions.push({width: {exact: 960}, height: {exact: 720}})
+
+  if (highResAndroid) {
+    androidResolutions.push(
+      {width: {min: 1920}, height: {min: 1440}},  // texSubImage: pixel2 ~20ms
+      {width: {min: 1600}, height: {min: 1200}},  // texSubImage: pixel2 ~13ms
+      {width: {min: 1440}, height: {min: 1080}},  // texSubImage: pixel2 ~13ms
+      {width: {min: 1280}, height: {min: 960}}  // texSubImage: pixel2 ~10ms
+    )
+  }
   androidResolutions.push(
-    {width: {min: 1920}, height: {min: 1440}},  // texSubImage: pixel2 ~20ms
-    {width: {min: 1600}, height: {min: 1200}},  // texSubImage: pixel2 ~13ms
-    {width: {min: 1440}, height: {min: 1080}},  // texSubImage: pixel2 ~13ms
-    {width: {min: 1280}, height: {min: 960}}  // texSubImage: pixel2 ~10ms
+    {width: {min: 960}, height: {min: 720}},  // texSubImage: pixel2 ~6ms
+    {width: {min: 640}, height: {min: 480}},  // texSubImage: pixel2 ~3ms
+    {width: {min: 320}, height: {min: 240}}  // texSubImage: pixel2 ~3ms
   )
-}
-androidResolutions.push(
-  {width: {min: 960}, height: {min: 720}},  // texSubImage: pixel2 ~6ms
-  {width: {min: 640}, height: {min: 480}},  // texSubImage: pixel2 ~3ms
-  {width: {min: 320}, height: {min: 240}}  // texSubImage: pixel2 ~3ms
-)
+
+  return androidResolutions
+})
 
 const iOSResolutions = [
   {width: {min: 960}, height: {min: 720}},
@@ -99,7 +108,7 @@ const getSupportedResolutions = (): GumConstraints[] => {
   if (navigator.userAgent.includes('SamsungBrowser')) {
     return samsungBrowserResolutions
   }
-  return androidResolutions
+  return getAndroidResolutions()
 }
 
 const getResolutionConstraints =
@@ -143,15 +152,16 @@ const getPreferredDeviceId = (direction) => {
   // - Samsung (S10's)
   // - Huawei (P30 Pro)
   // - Qualcomm EXP21 (ASUS I007D)
-  // - Phones without manufacturer field set (all Android phones running Chrome when not using
-  //   Client Hints API).
+  // - Phones that the user agent doesn't name (all Android phones running Chrome). Client Hints
+  //   may name them, but we have no rules for most models, and picking the main back camera
+  //   ourselves is safer than leaving the choice to the browser.
   // See https://developer.chrome.com/blog/user-agent-reduction-android-model-and-version/
 
   if (!(
     deviceEstimate.manufacturer === 'Samsung' ||
     deviceEstimate.manufacturer === 'Huawei' ||
     (deviceEstimate.manufacturer === 'ASUS' && deviceEstimate.model === 'I007D') ||
-    !deviceEstimate.manufacturer
+    !isNamedByUserAgent
   )) {
     return null
   }
@@ -201,46 +211,46 @@ const getPreferredDeviceId = (direction) => {
   })
 }
 
-const getCameraConstraints = (tryResolutionsIndex, {direction}) => (
-  Promise.resolve(getPreferredDeviceId(direction)).then((deviceId) => {
-    const videoConstraints = getResolutionConstraints(tryResolutionsIndex)
+const getCameraConstraints = async (tryResolutionsIndex, {direction}) => {
+  await loadClientHints()
+  const deviceId = await getPreferredDeviceId(direction)
+  const videoConstraints = getResolutionConstraints(tryResolutionsIndex)
 
-    if (deviceId) {
-      videoConstraints.deviceId = {exact: deviceId}
-    }
+  if (deviceId) {
+    videoConstraints.deviceId = {exact: deviceId}
+  }
 
-    // Note: 'exact' seems to work fine on iOS12, but not 11. Could probably add a version check.
-    if (deviceEstimate.os === 'iOS') {
-      switch (direction) {
-        case XrConfigFactory().camera().ANY:
-          // Intentionally not setting facingMode here
-          break
-        case XrConfigFactory().camera().FRONT:
-          videoConstraints.facingMode = ['user']
-          break
-        default:
-          // Default = XrConfigFactory().camera().BACK
-          videoConstraints.facingMode = ['environment']
-      }
-    } else if (deviceEstimate.os === 'Android') {
-      // Use 'exact' here to ensure some devices don't open the front camera unless specified.
-      // This is not supported by iOS Safari.
-      switch (direction) {
-        case XrConfigFactory().camera().ANY:
-          // Intentionally not setting facingMode here
-          break
-        case XrConfigFactory().camera().FRONT:
-          videoConstraints.facingMode = {exact: 'user'}
-          break
-        default:
-          // Default = XrConfigFactory().camera().BACK
-          videoConstraints.facingMode = {exact: 'environment'}
-      }
+  // Note: 'exact' seems to work fine on iOS12, but not 11. Could probably add a version check.
+  if (deviceEstimate.os === 'iOS') {
+    switch (direction) {
+      case XrConfigFactory().camera().ANY:
+        // Intentionally not setting facingMode here
+        break
+      case XrConfigFactory().camera().FRONT:
+        videoConstraints.facingMode = ['user']
+        break
+      default:
+        // Default = XrConfigFactory().camera().BACK
+        videoConstraints.facingMode = ['environment']
     }
-    // else: for non-mobile-OSes, don't set constraints.
-    return {video: videoConstraints}
-  })
-)
+  } else if (deviceEstimate.os === 'Android') {
+    // Use 'exact' here to ensure some devices don't open the front camera unless specified.
+    // This is not supported by iOS Safari.
+    switch (direction) {
+      case XrConfigFactory().camera().ANY:
+        // Intentionally not setting facingMode here
+        break
+      case XrConfigFactory().camera().FRONT:
+        videoConstraints.facingMode = {exact: 'user'}
+        break
+      default:
+        // Default = XrConfigFactory().camera().BACK
+        videoConstraints.facingMode = {exact: 'environment'}
+    }
+  }
+  // else: for non-mobile-OSes, don't set constraints.
+  return {video: videoConstraints}
+}
 
 export {
   getCameraConstraints,
