@@ -27,7 +27,7 @@ import {
 import {makeCodedError, withErrorHandlingResponse} from '../transport/errors'
 import {
   PROJECT_INIT_PATH, PROJECT_LIST_PATH, PROJECT_DELETE_PATH, PROJECT_REVEAL_IN_FINDER_PATH,
-  PROJECT_STATUS_PATH, PROJECT_WATCH_PATH, PROJECT_INSTALL_PATH,
+  PROJECT_STATUS_PATH, PROJECT_WATCH_PATH, PROJECT_INSTALL_PATH, PROJECT_QUICK_TUNNEL_PATH,
   PROJECT_PICK_NEW_LOCATION_PATH,
   PROJECT_MOVE_PATH,
   PROJECT_OPEN_PATH,
@@ -310,6 +310,27 @@ const stopWatch = withErrorHandlingResponse(async (req: Request) => {
       await manager.stop()
     }
     return makeJsonResponse({})
+  })
+})
+
+const handleQuickTunnel = withErrorHandlingResponse(async (req: Request) => {
+  const params = ProjectRequestParams.safeParse(getQueryParams(new URL(req.url)))
+  if (!params.success || !params.data.appKey) {
+    throw makeCodedError('Invalid query params', 400)
+  }
+  const {appKey} = params.data
+  return localServerRunQueue.next(async () => {
+    const server = appKeyToLocalServerManager.get(appKey)
+    if (req.method === 'GET') {
+      return makeJsonResponse(server?.quickTunnel.getStatus() || {state: 'idle'})
+    }
+    if (req.method === 'DELETE') {
+      return makeJsonResponse(await server?.quickTunnel.stop() || {state: 'idle'})
+    }
+    if (!server || !await server.checkRunning()) {
+      throw makeCodedError('Local preview is not running', 409)
+    }
+    return makeJsonResponse(server.quickTunnel.start())
   })
 })
 
@@ -929,6 +950,11 @@ const handleProjectRequest = withErrorHandlingResponse(branches({
   [PROJECT_BUILD_PATH]: methods({POST: buildZip}),
   [PROJECT_PUBLISH_SCRIPT_PATH]: methods({POST: runProjectPublishScript}),
   [PROJECT_STATUS_PATH]: methods({GET: getProjectStatus}),
+  [PROJECT_QUICK_TUNNEL_PATH]: methods({
+    GET: handleQuickTunnel,
+    POST: handleQuickTunnel,
+    DELETE: handleQuickTunnel,
+  }),
   [PROJECT_LIST_PATH]: methods({GET: getAllProjects}),
   [PROJECT_REVEAL_IN_FINDER_PATH]: methods({POST: postRevealProject}),
   [PROJECT_OPEN_PATH]: methods({POST: postOpenProject}),

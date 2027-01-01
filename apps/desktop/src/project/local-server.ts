@@ -1,3 +1,5 @@
+import path from 'path'
+import {app} from 'electron'
 import {fetch, Agent} from 'undici'
 import getPort, {portNumbers, clearLockedPorts} from 'get-port'
 
@@ -8,10 +10,12 @@ import {
 } from '@repo/reality/cloud/xrhome/src/shared/time-utils'
 import {runServeCommand, runInstallCommand} from './run-commands'
 import {dispatchSystemLog, forwardProcessOutput} from '../system-log/listeners'
+import {createCloudflareTunnel} from './cloudflare-tunnel'
 import {startLocalProxy} from './local-proxy'
 import {createDev8WebSocketServer} from '../dev8-socket/dev8-socket-server'
 
 interface LocalServer {
+  quickTunnel: ReturnType<typeof createCloudflareTunnel>
   stop: () => Promise<void>
   checkRunning: () => Promise<boolean>
   waitForServerReady: () => Promise<boolean>
@@ -44,6 +48,9 @@ const createLocalServer = async (
   const dev8Socket = createDev8WebSocketServer(appKey, dev8SocketPort)
   forwardProcessOutput(appKey, webpackDevServer.nodeChildProcess)
   const proxy = startLocalProxy({primaryPort, buildPort, dev8SocketPort})
+  const quickTunnel = createCloudflareTunnel(
+    primaryPort, path.join(app.getPath('userData'), 'cloudflared')
+  )
 
   const localServerCheck = async () => {
     try {
@@ -75,6 +82,7 @@ const createLocalServer = async (
   }
 
   const handleStop = async () => {
+    await quickTunnel.stop()
     proxy.stop()
     dev8Socket.close()
     if (webpackDevServer) {
@@ -103,6 +111,7 @@ const createLocalServer = async (
   }
 
   return {
+    quickTunnel,
     stop: handleStop,
     checkRunning: localServerCheck,
     waitForServerReady,

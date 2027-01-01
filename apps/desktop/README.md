@@ -6,6 +6,19 @@
 
 - Install from https://8thwall.org/downloads
 
+### Previewing on a remote device
+
+Open the preview QR panel and choose **Cloudflare Quick Tunnel** to preview on a phone
+without an account or terminal commands. Select **Start Cloudflare Tunnel** to download
+and verify the official cloudflared utility if needed. Wait for the HTTPS URL and QR
+code to appear (this can take a few minutes), then scan the QR code on your device.
+
+The URL is temporary and publicly reachable by anyone who has it. Do not use a tunnel
+for confidential projects or production hosting. Select **Stop Cloudflare Tunnel**
+when finished; the tunnel also stops when its local project server stops or the
+desktop app exits. The existing manual proxy (such as ngrok) and direct IP modes
+remain available.
+
 ## Development
 
 ### General Setup
@@ -39,6 +52,15 @@ npm run dev:desktop:hot
 nvm use desktop
 npm install
 npm run app:start
+```
+
+### Testing
+
+Run the focused Quick Tunnel regression tests from the repository root with
+Node 22.18 or newer (no Cloudflare account or network access required):
+
+```sh
+node --test apps/desktop/test/cloudflare-tunnel-test.mjs
 ```
 
 ### Publishing Releases

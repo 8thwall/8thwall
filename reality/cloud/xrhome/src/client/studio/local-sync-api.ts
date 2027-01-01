@@ -4,7 +4,7 @@ import type {
   InitializeResponse, FileSnapshotResponse, InstallRequest, ProjectConfigResponse,
   ListProjectsResponse,
   NewProjectLocationResponse,
-  CanceledInitializeResponse,
+  CanceledInitializeResponse, QuickTunnelStatus,
 } from '../../shared/desktop/local-sync-types'
 import type {RequestInit} from '../common/public-api-fetch'
 import {isAssetPath} from '../common/editor-files'
@@ -170,6 +170,11 @@ const getFileMetadata = () => {
 interface ProjectStatusResponse {
   buildUrl: string
   buildRemoteUrl: string
+}
+
+const requestQuickTunnel = (appKey: string, method: 'GET' | 'POST' | 'DELETE' = 'GET') => {
+  const params = new URLSearchParams({appKey})
+  return fetchJson<QuickTunnelStatus>(`${API}/project/quick-tunnel?${params}`, {method})
 }
 
 const getProjectStatus = (appKey: string) => {
@@ -402,6 +407,7 @@ export {
   deleteLocalFile,
   getFileMetadata,
   getProjectStatus,
+  requestQuickTunnel,
   makeLocalFileUrl,
   showFile,
   openFile,
