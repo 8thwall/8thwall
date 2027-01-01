@@ -1,10 +1,15 @@
 import React from 'react'
 import {createUseStyles} from 'react-jss'
 import {Trans, useTranslation} from 'react-i18next'
+import {useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {SpaceBetween} from '../../ui/layout/space-between'
 import CopyableLine from '../../widgets/copyable-line'
-import {useLocalBuildUrl} from '../../studio/local-sync-context'
+import {useLocalBuildUrl, useMaybeLocalSyncContext} from '../../studio/local-sync-context'
+import {requestQuickTunnel, extractApiError} from '../../studio/local-sync-api'
+import type {QuickTunnelStatus} from '../../../shared/desktop/local-sync-types'
+import {PrimaryButton} from '../../ui/components/primary-button'
+import {SecondaryButton} from '../../ui/components/secondary-button'
 import {Loader} from '../../ui/components/loader'
 import {gray5} from '../../static/styles/settings'
 import {BasicQrCode} from '../../widgets/basic-qr-code'
@@ -93,7 +98,7 @@ const useRemoteProxyUrl = () => {
   return [remoteProxyUrl, setRemoteProxyUrl] as const
 }
 
-const useQrCodeMode = () => {
+const useQrCodeMode = (cloudflareAvailable: boolean) => {
   const [qrCodeMode, _setQrCodeMode] = React.useState(() => (
     localStorage.getItem('qr-code-mode') || 'proxy'
   ))
@@ -103,22 +108,88 @@ const useQrCodeMode = () => {
     _setQrCodeMode(newValue)
   }
 
-  return [qrCodeMode, setQrCodeMode] as const
+  return [
+    qrCodeMode === 'cloudflare' && !cloudflareAvailable ? 'proxy' : qrCodeMode,
+    setQrCodeMode,
+  ] as const
 }
 
-const RemoteSetupView: React.FC = () => {
+const useQuickTunnel = (appKey?: string, remoteDeviceUrl?: string) => {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = React.useState(false)
+  const [requestError, setRequestError] = React.useState('')
+  const actionPending = React.useRef(false)
+  const queryKey = ['quick-tunnel', appKey, remoteDeviceUrl]
+  const {data, isError} = useQuery<QuickTunnelStatus>({
+    queryKey,
+    queryFn: () => (
+      appKey
+        ? requestQuickTunnel(appKey)
+        : Promise.resolve({state: 'idle'})
+    ),
+    enabled: !!appKey && !busy,
+    refetchInterval: 1000,
+    gcTime: 0,
+    retry: false,
+  })
+  const status: QuickTunnelStatus = !isError && data ? data : {state: 'idle'}
+
+  const change = async (method: 'POST' | 'DELETE') => {
+    if (!appKey || actionPending.current) {
+      return false
+    }
+    actionPending.current = true
+    setBusy(true)
+    setRequestError('')
+    try {
+      await queryClient.cancelQueries({queryKey, exact: true})
+      queryClient.setQueryData(queryKey, await requestQuickTunnel(appKey, method))
+      return true
+    } catch (error) {
+      setRequestError(await extractApiError(error as Error))
+      return false
+    } finally {
+      setBusy(false)
+      actionPending.current = false
+    }
+  }
+
+  return {status, busy, requestError, change}
+}
+
+const RemoteSetupViewContent: React.FC<{
+  appKey?: string
+  remoteDeviceUrl?: string
+}> = ({appKey, remoteDeviceUrl}) => {
   const classes = useStyles()
   const {t} = useTranslation('cloud-editor-pages')
 
-  const remoteDeviceUrl = useLocalBuildUrl('remote-device')
   const port = remoteDeviceUrl && new URL(remoteDeviceUrl).port
 
   const [remoteProxyUrl, setRemoteProxyUrl] = useRemoteProxyUrl()
-  const [qrCodeMode, setQrCodeMode] = useQrCodeMode()
+  const cloudflareAvailable = Build8.PLATFORM_TARGET === 'desktop' && !!appKey
+  const [qrCodeMode, setQrCodeMode] = useQrCodeMode(cloudflareAvailable)
+  const {status, busy, requestError, change} = useQuickTunnel(
+    cloudflareAvailable ? appKey : undefined, remoteDeviceUrl
+  )
+  const tunnelActive = status.state === 'starting' || status.state === 'running'
+  const selectMode = async (mode: string) => {
+    if (qrCodeMode === 'cloudflare' && mode !== 'cloudflare') {
+      if (!await change('DELETE')) {
+        return
+      }
+    }
+    setQrCodeMode(mode)
+  }
 
-  const currentUrl = qrCodeMode === 'ip'
-    ? remoteDeviceUrl
-    : extractValidUrl(remoteProxyUrl)
+  let currentUrl: string | null | undefined
+  if (qrCodeMode === 'ip') {
+    currentUrl = remoteDeviceUrl
+  } else if (qrCodeMode === 'cloudflare') {
+    currentUrl = status.state === 'running' ? status.url : null
+  } else {
+    currentUrl = extractValidUrl(remoteProxyUrl)
+  }
 
   if (!port) {
     return <Loader>{t('remote_setup_view.initializing_server')}</Loader>
@@ -155,10 +226,40 @@ const RemoteSetupView: React.FC = () => {
             />}
           </>}
 
+        {qrCodeMode === 'cloudflare' && cloudflareAvailable &&
+          <>
+            <div>{t('remote_setup_view.cloudflare.warning')}</div>
+            {status.state === 'starting' &&
+              <div role='status'>{t('remote_setup_view.cloudflare.starting')}</div>}
+            {status.state === 'running' &&
+              <CopyableLine text={status.url} />}
+            {(requestError || status.state === 'error') &&
+              <div role='alert'>
+                {requestError || (status.state === 'error' && status.message)}
+              </div>}
+            {tunnelActive &&
+              <SecondaryButton disabled={busy} onClick={() => change('DELETE')}>
+                {t('remote_setup_view.cloudflare.stop')}
+              </SecondaryButton>}
+            {!tunnelActive &&
+              <PrimaryButton disabled={busy} onClick={() => change('POST')}>
+                {t('remote_setup_view.cloudflare.start')}
+              </PrimaryButton>}
+          </>}
+
+        {cloudflareAvailable &&
+          <StandardRadioButton
+            label={t('remote_setup_view.option.cloudflare')}
+            checked={qrCodeMode === 'cloudflare'}
+            disabled={busy}
+            onChange={() => selectMode('cloudflare')}
+          />}
+
         <StandardRadioButton
           label={t('remote_setup_view.option.proxy_server')}
           checked={qrCodeMode === 'proxy'}
-          onChange={() => setQrCodeMode('proxy')}
+          disabled={busy}
+          onChange={() => selectMode('proxy')}
         />
 
         <StandardRadioButton
@@ -174,7 +275,8 @@ const RemoteSetupView: React.FC = () => {
             </SpaceBetween>
           )}
           checked={qrCodeMode === 'ip'}
-          onChange={() => setQrCodeMode('ip')}
+          disabled={busy}
+          onChange={() => selectMode('ip')}
         />
       </div>
       <div className={classes.rightColumn}>
@@ -210,10 +312,24 @@ const RemoteSetupView: React.FC = () => {
               margin={0}
               className={combine(classes.qrImg, classes.qrPlaceholder)}
           />
-          }
+        }
 
       </div>
     </div>
+  )
+}
+
+// Remount the view if the project or its running server changes, so an old QR code
+// cannot be shown for a different project while waiting for the new status.
+const RemoteSetupView: React.FC = () => {
+  const appKey = useMaybeLocalSyncContext()?.appKey
+  const remoteDeviceUrl = useLocalBuildUrl('remote-device')
+  return (
+    <RemoteSetupViewContent
+      key={`${appKey}:${remoteDeviceUrl}`}
+      appKey={appKey}
+      remoteDeviceUrl={remoteDeviceUrl}
+    />
   )
 }
 

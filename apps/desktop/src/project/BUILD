@@ -5,6 +5,16 @@ package(default_visibility = [
 ])
 
 js_library(
+    name = "cloudflare-tunnel",
+    srcs = [
+        "cloudflare-tunnel.ts",
+    ],
+    deps = [
+        "//reality/shared/desktop:local-sync-types",
+    ],
+)
+
+js_library(
     name = "local-proxy",
     srcs = [
         "local-proxy.ts",
@@ -18,6 +28,7 @@ js_library(
     ],
     deps = [
         "//apps/desktop/src/dev8-socket:dev8-socket-server",
+        "//apps/desktop/src/project:cloudflare-tunnel",
         "//apps/desktop/src/project:local-proxy",
         "//apps/desktop/src/project:run-commands",
         "//apps/desktop/src/system-log:listeners",

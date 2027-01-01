@@ -1,5 +1,10 @@
 import type {UnixPath} from './unix-path'
 
+type QuickTunnelStatus =
+  | {state: 'idle' | 'starting'}
+  | {state: 'running', url: string}
+  | {state: 'error', message: string}
+
 type Project = {
   appKey: string
   location: string
@@ -99,6 +104,7 @@ type ProjectConfigResponse = {
 }
 
 export type {
+  QuickTunnelStatus,
   Project,
   ProjectClientSide,
   LocalSyncFileChanged,
